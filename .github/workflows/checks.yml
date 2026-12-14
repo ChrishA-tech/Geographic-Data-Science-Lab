@@ -1,0 +1,57 @@
+name: Checks and delivery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Validate project
+        run: |
+          python -m py_compile "lsoa spatial starter"
+          python "lsoa spatial starter" --help
+
+  deliver:
+    name: Package checked source
+    needs: [verify]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Archive the exact revision and record its checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          git archive --format=tar.gz --prefix=Geographic-Data-Science-Lab/ -o "$RUNNER_TEMP/release/Geographic-Data-Science-Lab.tar.gz" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/release"
+          sha256sum Geographic-Data-Science-Lab.tar.gz > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Geographic-Data-Science-Lab-${{ github.sha }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
