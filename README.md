@@ -39,3 +39,31 @@ Exit codes: 0 success · 1 data error · 2 missing dependency · 3 output error
 Next step
 
 Extend the pipeline from points to shoreline change: calculate erosion and accretion rates along coastal transects and aggregate them to coastal LSOAs.
+
+## Data source and retrieval
+
+No data is bundled with this repository and nothing is downloaded automatically. Both inputs are user-supplied files retrieved manually before a run:
+
+- LSOA 2021 boundaries (England and Wales, BSC generalised) from the ONS Open Geography Portal at https://geoportal.statistics.gov.uk - search for "LSOA 2021 Boundaries EW BSC" and download the GeoPackage or GeoJSON.
+- A point CSV with longitude and latitude columns, for example police.uk street crime data from https://data.police.uk/data/.
+
+Because retrieval is manual, record the download date and the exact boundary vintage alongside any results you publish. Outputs (`lsoa_metrics.csv`, `lsoa_metrics.gpkg`, `lsoa_map.png`) reflect the files supplied to that run, not a live source.
+
+## Error handling
+
+Inputs are checked before analysis: missing, empty or wrongly-typed files, missing LSOA code or name columns, missing coordinate columns, and a region filter matching no LSOAs all stop the run with a clear message. Missing or non-numeric coordinates, points outside the England and Wales bounding box, and duplicates are dropped with counts logged; if no points fall inside the box, the message flags possibly swapped longitude and latitude. Invalid LSOA geometries are repaired, duplicate LSOA codes are dissolved, and a spatial join with no matches is an error. The run validates unique LSOA codes and that counted points reconcile with joined points. Exit codes: 0 success, 1 data error, 2 missing dependency, 3 output error. A map-drawing failure does not lose the CSV and GeoPackage outputs.
+
+## Error analysis and limitations
+
+- BSC boundaries are generalised, so points very near an LSOA edge can be assigned to a neighbouring area. The join uses the "within" predicate, so points exactly on a shared boundary may match no LSOA; the logged match rate shows how many points were assigned, and a rate under 50 percent is flagged with a warning.
+- The England and Wales bounding box is a rough guard against swapped or garbage coordinates, not a coastline: it can keep points just outside the border and is not a substitute for checking the source.
+- Density per km2 inherits the completeness and reporting bias of the supplied point data (for example, recorded crime reflects reporting and recording practice), so it compares recorded points, not underlying incidence, and supports no causal claim.
+- The region filter is a substring match on LSOA name, which can include similarly named areas outside the intended place. Check the logged count of LSOAs kept.
+
+## Tests
+
+`tests/test_lsoa_helpers.py` covers the file and column checks and argument defaults using tiny temporary fixtures. It needs only the standard library. Note that the current CI workflow compiles the script and checks `--help`; it does not run this test file yet.
+
+## Licence
+
+MIT - see [LICENSE](LICENSE). Boundary and point data remain subject to their publishers' terms.
