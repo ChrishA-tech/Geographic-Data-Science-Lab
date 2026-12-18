@@ -28,6 +28,7 @@ jobs:
         run: |
           python -m py_compile "lsoa spatial starter"
           python "lsoa spatial starter" --help
+          python -m unittest discover -s tests -v
 
   deliver:
     name: Package checked source
